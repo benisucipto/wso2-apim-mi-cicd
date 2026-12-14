@@ -33,3 +33,29 @@ jobs:
           name: paygate-mi-car
           path: PaygateIntegrationProject/target/*.car
           retention-days: 7
+
+  validate-wso2-apim:
+    name: Validate WSO2 APIM Structure & Config
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check wso2-apim directories and config
+        run: |
+          test -d wso2-apim/apis
+          test -d wso2-apim/config
+          test -f wso2-apim/config/dev-config.yaml
+          ls -la wso2-apim/apis wso2-apim/config
+
+      - name: Validate dev-config.yaml syntax
+        run: |
+          python3 -c "import yaml; yaml.safe_load(open('wso2-apim/config/dev-config.yaml', encoding='utf-8')); print('dev-config.yaml is valid YAML')"
+
+      - name: Upload wso2-apim package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wso2-apim-bundle
+          path: wso2-apim/**
+          retention-days: 7
