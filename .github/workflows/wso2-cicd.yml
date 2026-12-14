@@ -1,4 +1,4 @@
-﻿name: CI - WSO2 APIM & WSO2 MI
+﻿name: CI/CD - WSO2 APIM & WSO2 MI
 
 on:
   push:
@@ -7,20 +7,32 @@ on:
     branches: [main]
 
 jobs:
-  build-paygate-mi:
-    name: Validate PaygateIntegrationProject
-    runs-on: ubuntu-latest
+  build-and-deploy-mi:
+    name: Build & Deploy PaygateIntegrationProject (.car)
+    runs-on: [self-hosted, Windows]
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate PaygateIntegrationProject structure and XML/DBS files
+      - name: Build .car with local Maven / Wrapper
+        working-directory: PaygateIntegrationProject
+        shell: powershell
         run: |
-          test -f PaygateIntegrationProject/pom.xml
-          test -f PaygateIntegrationProject/src/main/wso2mi/artifacts/apis/PaygateAPI.xml
-          test -f PaygateIntegrationProject/src/main/wso2mi/artifacts/data-services/PaygateDS.dbs
-          python3 -c "import xml.etree.ElementTree as ET; [ET.parse(p) for p in ['PaygateIntegrationProject/pom.xml', 'PaygateIntegrationProject/src/main/wso2mi/artifacts/apis/PaygateAPI.xml', 'PaygateIntegrationProject/src/main/wso2mi/artifacts/data-services/PaygateDS.dbs']]; print('MI XML/DBS/POM files are valid')"
+          if (Test-Path ".\mvnw.cmd") {
+            .\mvnw.cmd clean package -B
+          } else {
+            mvn clean package -B
+          }
+
+      - name: Deploy .car to local WSO2 MI 4.7.0
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        shell: powershell
+        run: |
+          $carFile = Get-ChildItem -Path "PaygateIntegrationProject\target\*.car" | Select-Object -First 1
+          if (-not $carFile) { throw "File .car tidak ditemukan di target/" }
+          Copy-Item $carFile.FullName "C:\wso2mi-4.7.0\repository\deployment\server\carbonapps\" -Force
+          Write-Host "Berhasil deploy $($carFile.Name) ke C:\wso2mi-4.7.0"
 
   validate-wso2-apim:
     name: Validate WSO2 APIM Structure & Config
@@ -38,7 +50,6 @@ jobs:
           test -f wso2-apim/apis/PaygateAPI_1.0.0/api.yaml
           test -f wso2-apim/apis/PaygateAPI_1.0.0/deployment_environments.yaml
           test -f wso2-apim/apis/PaygateAPI_1.0.0/Definitions/swagger.yaml
-          ls -la wso2-apim/apis/PaygateAPI_1.0.0 wso2-apim/config
 
       - name: Validate YAML files in wso2-apim
         run: |
