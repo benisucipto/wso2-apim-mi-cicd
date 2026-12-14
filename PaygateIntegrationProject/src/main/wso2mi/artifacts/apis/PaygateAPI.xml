@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<api name="PaygateAPI" context="/invoice" xmlns="http://ws.apache.org/ns/synapse">
+    <!-- ===================================================================== -->
+    <!-- RESOURCE 1: INSERT INVOICE HEADER VIA DATASERVICE (POST /)           -->
+    <!-- ===================================================================== -->
+    <resource methods="POST" uri-template="/">
+        <inSequence>
+            <dataServiceCall serviceName="PaygateDS">
+                <operations type="single">
+                    <operation name="insertInvoiceHeaders">
+                        <param name="referenceNo" expression="json-eval($.referenceNo)" evaluator="json"/>
+                        <param name="documentDate" expression="json-eval($.documentDate)" evaluator="json"/>
+                        <param name="postingDate" expression="json-eval($.postingDate)" evaluator="json"/>
+                        <param name="fiscalYear" expression="json-eval($.fiscalYear)" evaluator="json"/>
+                        <param name="amountAp" expression="json-eval($.amountAp)" evaluator="json"/>
+                        <param name="compCode" expression="json-eval($.compCode)" evaluator="json"/>
+                        <param name="docType" expression="json-eval($.docType)" evaluator="json"/>
+                        <param name="vendorNo" expression="json-eval($.vendorNo)" evaluator="json"/>
+                    </operation>
+                </operations>
+                <source type="inline"/>
+                <target type="property" name="dsResult"/>
+            </dataServiceCall>
+
+            <property name="Access-Control-Allow-Origin" value="http://localhost:5174" scope="transport" type="STRING"/>
+            <property name="Access-Control-Allow-Methods" value="GET, POST, PUT, DELETE, OPTIONS" scope="transport" type="STRING"/>
+            <property name="Access-Control-Allow-Headers" value="Authorization, Content-Type" scope="transport" type="STRING"/>
+            <property name="messageType" value="application/json" scope="axis2"/>
+            <property name="HTTP_SC" value="201" scope="axis2" type="STRING"/>
+
+            <payloadFactory media-type="json" template-type="default">
+                <format>{"status":"created","message":"Invoice header successfully saved via WSO2 MI"}</format>
+                <args/>
+            </payloadFactory>
+            <respond/>
+        </inSequence>
+
+        <faultSequence>
+            <log level="custom">
+                <property name="PAYGATE_POST_FAULT" expression="$ctx:ERROR_MESSAGE"/>
+            </log>
+            <property name="Access-Control-Allow-Origin" value="http://localhost:5174" scope="transport" type="STRING"/>
+            <property name="messageType" value="application/json" scope="axis2"/>
+            <property name="HTTP_SC" value="500" scope="axis2" type="STRING"/>
+            <payloadFactory media-type="json" template-type="default">
+                <format>{"status":"error","message":"$1"}</format>
+                <args>
+                    <arg evaluator="xml" expression="$ctx:ERROR_MESSAGE"/>
+                </args>
+            </payloadFactory>
+            <respond/>
+        </faultSequence>
+    </resource>
+
+    <!-- ===================================================================== -->
+    <!-- RESOURCE 2: POSTING INVOICE KE SAP & UPDATE STATUS DI POSTGRESQL      -->
+    <!-- ===================================================================== -->
+    <resource methods="POST" uri-template="/sap">
+        <inSequence>
+            <property name="REF_DOC_NO" expression="json-eval($.IS_HEADER.REF_DOC_NO)" scope="default" type="STRING"/>
+
+            <!-- Send payload BAPI to endpoint SAP / RFC bridge in WSO2 MI -->
+            <property name="messageType" value="application/json" scope="axis2"/>
+            <property name="ContentType" value="application/json" scope="axis2"/>
+            <call>
+                <endpoint key="SapInvoiceEP"/>
+            </call>
+
+            <!-- Cupture the HTTP status code from endpoint SAP & field respons (supports both the details[0] format and the root format) -->
+            <property name="EP_HTTP_SC" expression="$axis2:HTTP_SC" scope="default" type="STRING"/>
+            <property name="SAP_DOC_NO" expression="json-eval($.details[0].documentNumber)" scope="default" type="STRING"/>
+            <property name="SAP_MSG" expression="json-eval($.details[0].message)" scope="default" type="STRING"/>
+            <property name="SAP_TYPE" expression="json-eval($.details[0].status)" scope="default" type="STRING"/>
+
+            <filter regex="^\s*$" source="get-property('SAP_DOC_NO')">
+                <then>
+                    <property name="SAP_DOC_NO" expression="json-eval($.documentNumber)" scope="default" type="STRING"/>
+                </then>
+            </filter>
+            <filter regex="^\s*$" source="get-property('SAP_MSG')">
+                <then>
+                    <property name="SAP_MSG" expression="json-eval($.message)" scope="default" type="STRING"/>
+                </then>
+            </filter>
+            <filter regex="^\s*$" source="get-property('SAP_TYPE')">
+                <then>
+                    <property name="SAP_TYPE" expression="json-eval($.status)" scope="default" type="STRING"/>
+                </then>
+            </filter>
+
+            <!-- Default SAP_STATUS ke ERROR, lalu set ke SUCCESS hanya jika HTTP 2xx dan status/type bukan ERROR -->
+            <property name="SAP_STATUS" value="ERROR" scope="default" type="STRING"/>
+            <filter regex="200|201|202|^$" source="get-property('EP_HTTP_SC')">
+                <then>
+                    <filter regex="ERROR|E|A|FAILED" source="get-property('SAP_TYPE')">
+                        <then>
+                            <property name="SAP_STATUS" value="ERROR" scope="default" type="STRING"/>
+                        </then>
+                        <else>
+                            <filter regex=".+" source="get-property('SAP_DOC_NO')">
+                                <then>
+                                    <property name="SAP_STATUS" value="SUCCESS" scope="default" type="STRING"/>
+                                </then>
+                            </filter>
+                        </else>
+                    </filter>
+                </then>
+            </filter>
+
+            <!-- Update status & nomor dokumen SAP ke PostgreSQL melalui PaygateDS -->
+            <dataServiceCall serviceName="PaygateDS">
+                <operations type="single">
+                    <operation name="updateSapPostingStatus">
+                        <param name="sapDocNo" expression="get-property('SAP_DOC_NO')"/>
+                        <param name="sapStatus" expression="get-property('SAP_STATUS')"/>
+                        <param name="sapMessage" expression="get-property('SAP_MSG')"/>
+                        <param name="referenceNo" expression="get-property('REF_DOC_NO')"/>
+                    </operation>
+                </operations>
+                <source type="inline"/>
+                <target type="property" name="sapUpdateResult"/>
+            </dataServiceCall>
+
+            <property name="Access-Control-Allow-Origin" value="http://localhost:5174" scope="transport" type="STRING"/>
+            <property name="Access-Control-Allow-Methods" value="GET, POST, PUT, DELETE, OPTIONS" scope="transport" type="STRING"/>
+            <property name="Access-Control-Allow-Headers" value="Authorization, Content-Type" scope="transport" type="STRING"/>
+            <property name="messageType" value="application/json" scope="axis2"/>
+            <property name="HTTP_SC" value="200" scope="axis2" type="STRING"/>
+
+            <payloadFactory media-type="json" template-type="default">
+                <format>{"details":[{"referenceNo":"$1","status":"$2","documentNumber":"$3","message":"$4"}]}</format>
+                <args>
+                    <arg evaluator="xml" expression="$ctx:REF_DOC_NO"/>
+                    <arg evaluator="xml" expression="$ctx:SAP_STATUS"/>
+                    <arg evaluator="xml" expression="$ctx:SAP_DOC_NO"/>
+                    <arg evaluator="xml" expression="$ctx:SAP_MSG"/>
+                </args>
+            </payloadFactory>
+            <respond/>
+        </inSequence>
+
+        <faultSequence>
+            <log level="custom">
+                <property name="PAYGATE_SAP_FAULT" expression="$ctx:ERROR_MESSAGE"/>
+            </log>
+            <property name="Access-Control-Allow-Origin" value="http://localhost:5174" scope="transport" type="STRING"/>
+            <property name="messageType" value="application/json" scope="axis2"/>
+            <property name="HTTP_SC" value="500" scope="axis2" type="STRING"/>
+            <payloadFactory media-type="json" template-type="default">
+                <format>{"status":"error","message":"$1"}</format>
+                <args>
+                    <arg evaluator="xml" expression="$ctx:ERROR_MESSAGE"/>
+                </args>
+            </payloadFactory>
+            <respond/>
+        </faultSequence>
+    </resource>
+
+    <!-- ===================================================================== -->
+    <!-- RESOURCE 3: GET INVOICE HEADERS VIA DATASERVICE (GET /)              -->
+    <!-- ===================================================================== -->
+    <resource methods="GET" uri-template="/">
+        <inSequence>
+            <dataServiceCall serviceName="PaygateDS">
+                <operations type="single">
+                    <operation name="getInvoiceHeaders"/>
+                </operations>
+                <source type="inline"/>
+                <target type="body"/>
+            </dataServiceCall>
+
+            <property name="Access-Control-Allow-Origin" value="http://localhost:5174" scope="transport" type="STRING"/>
+            <property name="Access-Control-Allow-Methods" value="GET, POST, PUT, DELETE, OPTIONS" scope="transport" type="STRING"/>
+            <property name="Access-Control-Allow-Headers" value="Authorization, Content-Type" scope="transport" type="STRING"/>
+            <property name="messageType" value="application/json" scope="axis2"/>
+            <respond/>
+        </inSequence>
+
+        <faultSequence>
+            <log level="custom">
+                <property name="PAYGATE_GET_FAULT" expression="$ctx:ERROR_MESSAGE"/>
+            </log>
+            <property name="Access-Control-Allow-Origin" value="http://localhost:5174" scope="transport" type="STRING"/>
+            <property name="messageType" value="application/json" scope="axis2"/>
+            <property name="HTTP_SC" value="500" scope="axis2" type="STRING"/>
+            <payloadFactory media-type="json" template-type="default">
+                <format>{"status":"error","message":"$1"}</format>
+                <args>
+                    <arg evaluator="xml" expression="$ctx:ERROR_MESSAGE"/>
+                </args>
+            </payloadFactory>
+            <respond/>
+        </faultSequence>
+    </resource>
+</api>

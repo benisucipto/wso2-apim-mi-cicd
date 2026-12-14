@@ -1,0 +1,93 @@
+<data name="PaygateDS" serviceNamespace="http://ws.wso2.org/dataservice" serviceGroup="" transports="http https">
+  <description>Data Service untuk tabel invoice_headers_new pada database egateway</description>
+
+  <config id="PaygateDS">
+    <property name="driverClassName">org.postgresql.Driver</property>
+    <property name="url">jdbc:postgresql://localhost:5432/egateway</property>
+    <property name="username">mi_paygate</property>
+    <property name="password">MI_paygate01</property>
+  </config>
+
+  <!-- ===================================================================== -->
+  <!-- QUERY & OPERATION: INSERT INVOICE HEADER (POST)                       -->
+  <!-- ===================================================================== -->
+  <query id="InsertInvoiceHeadersQuery" useConfig="PaygateDS">
+    <sql>
+      INSERT INTO public.invoice_headers_new
+        ("referenceNo", "documentDate", "postingDate", "fiscalYear", "amountAp", "compCode", "docType", "vendorNo")
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    </sql>
+    <param name="referenceNo" ordinal="1" sqlType="STRING" type="IN"/>
+    <param name="documentDate" ordinal="2" sqlType="DATE" type="IN"/>
+    <param name="postingDate" ordinal="3" sqlType="DATE" type="IN"/>
+    <param name="fiscalYear" ordinal="4" sqlType="STRING" type="IN"/>
+    <param name="amountAp" ordinal="5" sqlType="NUMERIC" type="IN"/>
+    <param name="compCode" ordinal="6" sqlType="STRING" type="IN"/>
+    <param name="docType" ordinal="7" sqlType="STRING" type="IN"/>
+    <param name="vendorNo" ordinal="8" sqlType="STRING" type="IN"/>
+  </query>
+
+  <operation name="insertInvoiceHeaders">
+    <call-query href="InsertInvoiceHeadersQuery">
+      <with-param name="referenceNo" query-param="referenceNo"/>
+      <with-param name="documentDate" query-param="documentDate"/>
+      <with-param name="postingDate" query-param="postingDate"/>
+      <with-param name="fiscalYear" query-param="fiscalYear"/>
+      <with-param name="amountAp" query-param="amountAp"/>
+      <with-param name="compCode" query-param="compCode"/>
+      <with-param name="docType" query-param="docType"/>
+      <with-param name="vendorNo" query-param="vendorNo"/>
+    </call-query>
+  </operation>
+
+  <!-- ===================================================================== -->
+  <!-- QUERY & OPERATION: UPDATE SAP POSTING STATUS                          -->
+  <!-- ===================================================================== -->
+  <query id="UpdateSapPostingStatusQuery" useConfig="PaygateDS">
+    <sql>
+      UPDATE public.invoice_headers_new
+      SET "sapDocNo" = ?,
+          "sapStatus" = ?,
+          "sapMessage" = ?
+      WHERE "referenceNo" = ?
+    </sql>
+    <param name="sapDocNo" ordinal="1" sqlType="STRING" type="IN"/>
+    <param name="sapStatus" ordinal="2" sqlType="STRING" type="IN"/>
+    <param name="sapMessage" ordinal="3" sqlType="STRING" type="IN"/>
+    <param name="referenceNo" ordinal="4" sqlType="STRING" type="IN"/>
+  </query>
+
+  <operation name="updateSapPostingStatus">
+    <call-query href="UpdateSapPostingStatusQuery">
+      <with-param name="sapDocNo" query-param="sapDocNo"/>
+      <with-param name="sapStatus" query-param="sapStatus"/>
+      <with-param name="sapMessage" query-param="sapMessage"/>
+      <with-param name="referenceNo" query-param="referenceNo"/>
+    </call-query>
+  </operation>
+
+  <!-- ===================================================================== -->
+  <!-- QUERY & OPERATION: GET INVOICE HEADERS (GET)                          -->
+  <!-- ===================================================================== -->
+  <query id="GetInvoiceHeadersQuery" useConfig="PaygateDS">
+    <sql>
+      SELECT id, "referenceNo", "documentDate", "postingDate", "fiscalYear", "amountAp", "compCode", "docType", "vendorNo"
+      FROM public.invoice_headers_new
+    </sql>
+    <result element="InvoiceHeaders" rowName="InvoiceHeader">
+      <element column="id" name="id" xsdType="string"/>
+      <element column="referenceNo" name="referenceNo" xsdType="string"/>
+      <element column="documentDate" name="documentDate" xsdType="date"/>
+      <element column="postingDate" name="postingDate" xsdType="date"/>
+      <element column="fiscalYear" name="fiscalYear" xsdType="string"/>
+      <element column="amountAp" name="amountAp" xsdType="decimal"/>
+      <element column="compCode" name="compCode" xsdType="string"/>
+      <element column="docType" name="docType" xsdType="string"/>
+      <element column="vendorNo" name="vendorNo" xsdType="string"/>
+    </result>
+  </query>
+
+  <operation name="getInvoiceHeaders">
+    <call-query href="GetInvoiceHeadersQuery"/>
+  </operation>
+</data>

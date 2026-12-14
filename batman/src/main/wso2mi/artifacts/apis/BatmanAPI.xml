@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+    <api context="/batman" name="BatmanAPI" xmlns="http://ws.apache.org/ns/synapse">
+        <resource methods="GET" uri-template="/">
+            <inSequence>
+            <call >
+    <endpoint key="BatmanEP" />
+  
+</call><datamapper config="resources:datamapper/PostBatman/PostBatman.dmc" inputSchema="resources:datamapper/PostBatman/PostBatman_inputSchema.json" outputSchema="resources:datamapper/PostBatman/PostBatman_outputSchema.json" /><header name="   Content-Encoding" action="remove" scope="transport" />
+       <header name="Content-Encoding" action="remove" scope="transport"/>
+       <respond />
+       </inSequence>
+            <faultSequence>
+            </faultSequence>
+        </resource>
+    </api>

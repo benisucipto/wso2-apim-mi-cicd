@@ -1,0 +1,39 @@
+<data name="EmployeeDS" serviceNamespace="http://ws.wso2.org/dataservice" transports="http https">
+
+   <config id="PostgresDB">
+      <property name="driverClassName">org.postgresql.Driver</property>
+      <property name="url">jdbc:postgresql://localhost:5432/employees</property>
+      <property name="username">mi_employee</property>
+      <property name="password">MI_employeeV01</property>
+   </config>
+
+// POST
+   <query id="InsertEmployeeQuery" useConfig="PostgresDB">
+      <sql>INSERT INTO employees (name, email) VALUES (?, ?)</sql>
+      <param name="name" ordinal="1" sqlType="STRING" type="IN"/>
+      <param name="email" ordinal="2" sqlType="STRING" type="IN"/>
+   </query>
+
+   <operation name="insertEmployee">
+      <call-query href="InsertEmployeeQuery">
+         <with-param name="name" query-param="name"/>
+         <with-param name="email" query-param="email"/>
+      </call-query>
+   </operation>
+
+// GET
+   <query id="GetEmployeesQuery" useConfig="PostgresDB">
+      <sql>SELECT id, name, email FROM employees ORDER BY id LIMIT 100</sql>
+      <result element="Employees" rowName="Employee">
+         <element column="id" name="id" xsdType="integer"/>
+         <element column="name" name="name" xsdType="string"/>
+         <element column="email" name="email" xsdType="string"/>
+      </result>
+   </query>
+
+   <operation name="getEmployees">
+      <call-query href="GetEmployeesQuery"/>
+   </operation>
+
+</data>
+
