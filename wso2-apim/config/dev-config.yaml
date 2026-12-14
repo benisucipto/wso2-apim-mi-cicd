@@ -1,0 +1,7 @@
+﻿environments:
+  - name: dev
+    endpoints:
+      - production:
+          url: "http://host.docker.internal:8290/paygate"
+        sandbox:
+          url: "http://host.docker.internal:8290/paygate"
