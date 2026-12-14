@@ -24,11 +24,8 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Make mvnw executable
-        run: chmod +x mvnw
-
       - name: Build Carbon Application (.car)
-        run: ./mvnw clean package -B
+        run: mvn clean package -B
 
       - name: Upload .car artifact
         uses: actions/upload-artifact@v4
