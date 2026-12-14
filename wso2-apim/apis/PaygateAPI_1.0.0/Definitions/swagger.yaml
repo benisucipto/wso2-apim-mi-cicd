@@ -1,0 +1,49 @@
+﻿openapi: 3.0.3
+info:
+  title: PaygateAPI
+  version: 1.0.0
+  description: Invoice integration API backed by PaygateAPI and PaygateDS on WSO2 Micro Integrator.
+servers:
+  - url: http://host.docker.internal:8290/invoice
+    description: Development WSO2 MI endpoint
+paths:
+  /:
+    post:
+      summary: Insert invoice header via PaygateDS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - referenceNo
+                - documentDate
+                - postingDate
+                - fiscalYear
+                - amountAp
+                - compCode
+                - docType
+                - vendorNo
+              properties:
+                referenceNo:
+                  type: string
+                documentDate:
+                  type: string
+                postingDate:
+                  type: string
+                fiscalYear:
+                  type: string
+                amountAp:
+                  type: number
+                compCode:
+                  type: string
+                docType:
+                  type: string
+                vendorNo:
+                  type: string
+      responses:
+        "201":
+          description: Invoice header successfully saved
+        "500":
+          description: Fault occurred while processing invoice header

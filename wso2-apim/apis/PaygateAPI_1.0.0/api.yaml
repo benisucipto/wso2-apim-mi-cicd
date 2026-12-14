@@ -1,0 +1,20 @@
+﻿type: api
+version: v4.7.0
+data:
+  name: PaygateAPI
+  context: /invoice
+  version: 1.0.0
+  provider: admin
+  lifeCycleStatus: PUBLISHED
+  transport:
+    - http
+    - https
+  policies:
+    - Unlimited
+  visibility: PUBLIC
+  endpointConfig:
+    endpoint_type: http
+    sandbox_endpoints:
+      url: http://host.docker.internal:8290/invoice
+    production_endpoints:
+      url: http://host.docker.internal:8290/invoice

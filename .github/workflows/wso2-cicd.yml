@@ -35,11 +35,14 @@ jobs:
           test -d wso2-apim/apis
           test -d wso2-apim/config
           test -f wso2-apim/config/dev-config.yaml
-          ls -la wso2-apim/apis wso2-apim/config
+          test -f wso2-apim/apis/PaygateAPI_1.0.0/api.yaml
+          test -f wso2-apim/apis/PaygateAPI_1.0.0/deployment_environments.yaml
+          test -f wso2-apim/apis/PaygateAPI_1.0.0/Definitions/swagger.yaml
+          ls -la wso2-apim/apis/PaygateAPI_1.0.0 wso2-apim/config
 
-      - name: Validate dev-config.yaml syntax
+      - name: Validate YAML files in wso2-apim
         run: |
-          python3 -c "import yaml; yaml.safe_load(open('wso2-apim/config/dev-config.yaml', encoding='utf-8')); print('dev-config.yaml is valid YAML')"
+          python3 -c "import yaml; [yaml.safe_load(open(p, encoding='utf-8')) for p in ['wso2-apim/config/dev-config.yaml', 'wso2-apim/apis/PaygateAPI_1.0.0/api.yaml', 'wso2-apim/apis/PaygateAPI_1.0.0/deployment_environments.yaml', 'wso2-apim/apis/PaygateAPI_1.0.0/Definitions/swagger.yaml']]; print('WSO2 APIM YAML files are valid')"
 
       - name: Upload wso2-apim package artifact
         uses: actions/upload-artifact@v4
